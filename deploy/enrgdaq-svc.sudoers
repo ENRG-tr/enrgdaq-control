@@ -1,0 +1,3 @@
+# Install as /etc/sudoers.d/enrgdaq-svc (mode 440), check with: visudo -cf <file>
+# Lets the panel's user run only the enrgdaq-svc helper as root, without a password.
+daq ALL=(root) NOPASSWD: /usr/local/sbin/enrgdaq-svc

@@ -1,0 +1,56 @@
+#!/bin/bash
+# enrgdaq-svc: lets the enrgdaq-control panel see and control a fixed set of
+# systemd units. Install root-owned at /usr/local/sbin/enrgdaq-svc (mode 755)
+# and allow the panel's user to run it with sudo (see enrgdaq-svc.sudoers).
+#
+# Only the units below can be touched; edit this list (as root) to change it.
+#
+# Usage: enrgdaq-svc list
+#        enrgdaq-svc status|start|stop|restart <key>
+set -euo pipefail
+
+# key => scope:owner:unit   (scope "user" = owner's systemd --user instance)
+declare -A UNITS=(
+  [enrgdaq]="user:daq:enrgdaq.service"
+  [enrgdaq-miniserve]="user:daq:enrgdaq-miniserve.service"
+  [enrgdocdb]="user:webservice:enrgdocdb.service"
+  [enrgdocdb-ldap]="user:webservice:enrgdocdb-ldap.service"
+  [website-backend]="user:webservice:website-backend.service"
+  [neutrino-database]="user:webservice:neutrino-database.service"
+  [wg-portal]="user:webservice:wg-portal.service"
+  [nginx]="system:root:nginx.service"
+)
+# Display order for "list"
+ORDER=(enrgdaq enrgdaq-miniserve enrgdocdb enrgdocdb-ldap website-backend
+  neutrino-database wg-portal nginx)
+
+die() { echo "enrgdaq-svc: $*" >&2; exit 2; }
+
+action="${1:-}"
+
+if [[ "$action" == "list" ]]; then
+  for key in "${ORDER[@]}"; do
+    IFS=: read -r scope owner unit <<<"${UNITS[$key]}"
+    printf '%s\t%s\t%s\t%s\n' "$key" "$scope" "$owner" "$unit"
+  done
+  exit 0
+fi
+
+key="${2:-}"
+[[ $# -eq 2 ]] || die "usage: enrgdaq-svc list | status|start|stop|restart <key>"
+case "$action" in status | start | stop | restart) ;; *) die "invalid action" ;; esac
+# Validate before using the key as an array subscript
+[[ "$key" =~ ^[a-z0-9-]+$ ]] || die "unknown service"
+[[ -n "${UNITS[$key]+x}" ]] || die "unknown service"
+
+IFS=: read -r scope owner unit <<<"${UNITS[$key]}"
+args=()
+[[ "$scope" == "user" ]] && args=(--user -M "${owner}@.host")
+
+if [[ "$action" == "status" ]]; then
+  exec systemctl "${args[@]}" show "$unit" --no-pager --timestamp=unix \
+    -p Description,LoadState,ActiveState,SubState,MainPID,StateChangeTimestamp
+fi
+
+logger -t enrgdaq-svc "${SUDO_USER:-$(id -un)} ran $action on $unit ($scope:$owner)"
+exec systemctl "${args[@]}" "$action" "$unit"

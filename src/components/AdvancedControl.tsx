@@ -5,6 +5,7 @@ import { useStore } from '@/lib/store';
 import { API, type Template } from '@/lib/api-client';
 import type { DAQJobInfo, LogEntry } from '@/lib/types';
 import TomlForm from './TomlForm';
+import ServiceStatusPanel from './ServiceStatusPanel';
 import toast from 'react-hot-toast';
 import LoadingSpinner from './LoadingSpinner';
 import AsyncError from './AsyncError';
@@ -472,6 +473,11 @@ const AdvancedControl = () => {
       </div>
 
       <div className="row g-4">
+        {/* Systemd services */}
+        <div className="col-12">
+          <ServiceStatusPanel />
+        </div>
+
         {/* Active Jobs */}
         <div className="col-12">
           <div className="card mb-4">
