@@ -237,8 +237,9 @@ const ServiceStatusPanel = () => {
           <div className="modal-dialog modal-dialog-centered">
             <div className="modal-content bg-dark text-light border-secondary">
               <div className="modal-header border-secondary">
-                <h5 className="modal-title text-capitalize">
-                  {confirm.action} {confirm.name}?
+                <h5 className="modal-title">
+                  <span className="text-capitalize">{confirm.action}</span>{' '}
+                  {confirm.name}?
                 </h5>
                 <button
                   type="button"
