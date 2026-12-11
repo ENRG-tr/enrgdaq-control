@@ -44,6 +44,8 @@ export interface RunType {
 
 export interface ServiceStatus {
   name: string;
+  unit: string;
+  owner: string;
   description: string;
   loadState: string;
   activeState: string;

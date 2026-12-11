@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { headers } from 'next/headers';
 import { checkAuthSession } from '@/lib/auth';
 import {
-  isManagedService,
+  findManagedService,
   isServiceAction,
   runServiceAction,
 } from '@/lib/services';
@@ -23,7 +23,7 @@ export async function POST(
   }
 
   const { name, action } = await params;
-  if (!isManagedService(name)) {
+  if (!(await findManagedService(name))) {
     return NextResponse.json({ error: 'Unknown service' }, { status: 404 });
   }
   if (!isServiceAction(action)) {

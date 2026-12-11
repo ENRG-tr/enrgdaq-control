@@ -82,14 +82,25 @@ const ServiceStatusPanel = () => {
       toast.success(`${name}: ${action} succeeded`);
     } catch (e: unknown) {
       const err = e as { response?: { data?: { error?: string } }; message?: string };
-      toast.error(
-        `${name}: ${action} failed: ${err.response?.data?.error || err.message || 'Unknown error'}`,
-      );
+      if (!err.response && action !== 'start') {
+        // Restarting nginx (or the auth service behind it) can drop this very
+        // request even though the action went through, so re-check instead.
+        toast(`${name}: connection interrupted during ${action}, re-checking status...`);
+        setTimeout(refresh, 3000);
+      } else {
+        toast.error(
+          `${name}: ${action} failed: ${err.response?.data?.error || err.message || 'Unknown error'}`,
+        );
+      }
     } finally {
       setPending(null);
       refresh();
     }
   };
+
+  const confirmTarget = confirm
+    ? services.find((s) => s.name === confirm.name)
+    : undefined;
 
   const requestAction = (name: string, action: ServiceAction) => {
     // Stopping or restarting interrupts data taking, so ask first
@@ -155,6 +166,7 @@ const ServiceStatusPanel = () => {
               <thead>
                 <tr>
                   <th>Service</th>
+                  <th>Account</th>
                   <th>Status</th>
                   <th>PID</th>
                   <th>Since</th>
@@ -170,7 +182,7 @@ const ServiceStatusPanel = () => {
                   return (
                     <tr key={s.name}>
                       <td>
-                        <div className="fw-semibold text-info">{s.name}</div>
+                        <div className="fw-semibold text-info">{s.unit}</div>
                         <div className="small text-muted">
                           {s.error ? (
                             <span className="text-danger">{s.error}</span>
@@ -178,6 +190,11 @@ const ServiceStatusPanel = () => {
                             s.description
                           )}
                         </div>
+                      </td>
+                      <td>
+                        <span className="badge bg-dark border border-secondary text-light">
+                          {s.owner}
+                        </span>
                       </td>
                       <td>
                         <span className={`badge bg-${badge.color}`}>
@@ -239,7 +256,7 @@ const ServiceStatusPanel = () => {
               <div className="modal-header border-secondary">
                 <h5 className="modal-title">
                   <span className="text-capitalize">{confirm.action}</span>{' '}
-                  {confirm.name}?
+                  {confirmTarget?.unit ?? confirm.name}?
                 </h5>
                 <button
                   type="button"
@@ -249,8 +266,18 @@ const ServiceStatusPanel = () => {
               </div>
               <div className="modal-body">
                 <i className="fa-solid fa-triangle-exclamation text-warning me-2"></i>
-                This will {confirm.action} the <code>{confirm.name}</code>{' '}
-                service. Any running DAQ jobs on it will be interrupted.
+                This will {confirm.action} the{' '}
+                <code>{confirmTarget?.unit ?? confirm.name}</code> service
+                {confirmTarget ? ` (account: ${confirmTarget.owner})` : ''}.{' '}
+                {confirm.name.startsWith('enrgdaq')
+                  ? 'Any running DAQ jobs on it will be interrupted.'
+                  : 'It will be unavailable until it is running again.'}
+                {confirm.name === 'nginx' && (
+                  <div className="text-warning small mt-2">
+                    All websites on this server, including this panel, go
+                    through nginx and will be briefly unreachable.
+                  </div>
+                )}
               </div>
               <div className="modal-footer border-secondary">
                 <button

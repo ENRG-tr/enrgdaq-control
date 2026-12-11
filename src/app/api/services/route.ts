@@ -14,5 +14,10 @@ export async function GET() {
       { status: 403 },
     );
   }
-  return NextResponse.json(await getServiceStatuses());
+  try {
+    return NextResponse.json(await getServiceStatuses());
+  } catch (e: unknown) {
+    const message = e instanceof Error ? e.message : 'Failed to list services';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 }
