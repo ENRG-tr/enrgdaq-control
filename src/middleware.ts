@@ -10,6 +10,7 @@ const adminPaths = [
   '/api/templates',
   '/api/run-types',
   '/api/webhooks',
+  '/api/services',
 ];
 
 export async function middleware(request: NextRequest) {
@@ -39,5 +40,6 @@ export const config = {
     '/run-types/:path*',
     '/api/templates/:path*',
     '/api/run-types/:path*',
+    '/api/services/:path*',
   ],
 };

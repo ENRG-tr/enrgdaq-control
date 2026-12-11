@@ -42,6 +42,19 @@ export interface RunType {
   requiredTags: string[] | null;
 }
 
+export interface ServiceStatus {
+  name: string;
+  description: string;
+  loadState: string;
+  activeState: string;
+  subState: string;
+  mainPid: number | null;
+  since: string | null;
+  error?: string;
+}
+
+export type ServiceAction = 'start' | 'stop' | 'restart';
+
 export interface RunOutputEntry {
   name: string;
   path: string;
@@ -314,6 +327,21 @@ export const API = {
 
   async restartDaq(clientId: string) {
     await api.post(`/clients/${clientId}/restart_daq`);
+  },
+
+  async getServices(): Promise<ServiceStatus[]> {
+    const { data } = await api.get('/services');
+    return data;
+  },
+
+  async runServiceAction(
+    name: string,
+    action: ServiceAction,
+  ): Promise<ServiceStatus> {
+    const { data } = await api.post(
+      `/services/${encodeURIComponent(name)}/${action}`,
+    );
+    return data;
   },
 
   async stopAllJobs(clientId: string) {
