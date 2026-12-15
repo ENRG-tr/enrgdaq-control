@@ -47,6 +47,7 @@ interface AppState {
     runTypeId?: number,
     parameterValues?: Record<string, string>,
     scheduledEndTime?: Date | null,
+    channelEnableMask?: number,
   ) => Promise<void>;
   stopRun: () => Promise<void>;
   deleteRun: (runId: number) => Promise<void>;
@@ -181,6 +182,7 @@ export const useStore = create<AppState>((set, get) => ({
     runTypeId?: number,
     parameterValues?: Record<string, string>,
     scheduledEndTime?: Date | null,
+    channelEnableMask?: number,
   ) => {
     const { selectedClient } = get();
     if (!selectedClient) throw new Error('No client selected');
@@ -191,6 +193,7 @@ export const useStore = create<AppState>((set, get) => ({
         runTypeId,
         parameterValues,
         scheduledEndTime,
+        channelEnableMask,
       );
       set({ runsPage: 1 }); // Reset to first page on new run
       await get().fetchRuns();

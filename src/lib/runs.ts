@@ -14,6 +14,13 @@ import { eq, desc, and, count, inArray, lt } from 'drizzle-orm';
 import { ENRGDAQClient } from './enrgdaq-client';
 import { MessageController } from './messages';
 import { WebhookController } from './webhooks';
+import {
+  DEFAULT_CHANNEL_COUNT,
+  applyChannelEnableMask,
+  hasChannelEnableMask,
+  parseChannelEnableMask,
+  type ChannelMaskInfo,
+} from './channel-mask';
 
 export interface DetailedRunParameter {
   name: string;
@@ -364,6 +371,7 @@ export class RunController {
     parameterValues?: Record<string, string>,
     scheduledEndTime?: Date,
     userId?: number | null,
+    channelEnableMask?: number,
   ): Promise<Run> {
     console.log('[startRun] Starting run process...');
 
@@ -413,6 +421,7 @@ export class RunController {
         run.id,
         runTypeId,
         parameterValues,
+        channelEnableMask,
       );
       console.log(`[startRun] Generated ${runConfigs.length} configs.`);
 
@@ -819,12 +828,28 @@ export class RunController {
     await db.update(runs).set({ isDeleted: true }).where(eq(runs.id, runId));
   }
 
-  private static async generateRunConfigs(
-    runId: number,
-    runTypeId: number,
-    parameterValues?: Record<string, string>,
-  ): Promise<Array<{ name: string; config: string; restartOnCrash: boolean }>> {
-    const rows = await db
+  /**
+   * Channel selection info for a run type: whether any of its run templates
+   * sets `channel_enable_mask`, and the template's literal mask if it has one.
+   */
+  static async getChannelMaskInfo(runTypeId: number): Promise<ChannelMaskInfo> {
+    const configs = (await this.getRunTemplates(runTypeId))
+      .map((t) => t.config)
+      .filter(hasChannelEnableMask);
+    const mask =
+      configs.map(parseChannelEnableMask).find((m) => m !== null) ?? null;
+    return {
+      supported: configs.length > 0,
+      mask,
+      channelCount: Math.max(
+        DEFAULT_CHANNEL_COUNT,
+        mask ? mask.toString(2).length : 0,
+      ),
+    };
+  }
+
+  private static getRunTemplates(runTypeId: number) {
+    return db
       .select({
         name: templates.name,
         config: templates.config,
@@ -841,6 +866,15 @@ export class RunController {
           eq(templates.type, 'run'),
         ),
       );
+  }
+
+  private static async generateRunConfigs(
+    runId: number,
+    runTypeId: number,
+    parameterValues?: Record<string, string>,
+    channelEnableMask?: number,
+  ): Promise<Array<{ name: string; config: string; restartOnCrash: boolean }>> {
+    const rows = await this.getRunTemplates(runTypeId);
 
     return rows.map((t) => {
       // Replace {RUN_ID} with actual run ID
@@ -855,6 +889,11 @@ export class RunController {
           );
           config = config.replace(placeholder, value);
         }
+      }
+
+      // Channels picked on the dashboard override the template's mask
+      if (channelEnableMask !== undefined) {
+        config = applyChannelEnableMask(config, channelEnableMask);
       }
 
       return {

@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { type Run, type Webhook } from './schema';
+import { type ChannelMaskInfo } from './channel-mask';
 
 export interface LogEntry {
   type: string;
@@ -211,6 +212,7 @@ export const API = {
     runTypeId?: number,
     parameterValues?: Record<string, string>,
     scheduledEndTime?: Date | null,
+    channelEnableMask?: number,
   ): Promise<Run> {
     const { data } = await api.post('/runs', {
       description,
@@ -218,6 +220,14 @@ export const API = {
       runTypeId,
       parameterValues,
       scheduledEndTime: scheduledEndTime?.toISOString() || null,
+      channelEnableMask,
+    });
+    return data;
+  },
+
+  async getChannelMaskInfo(runTypeId: number): Promise<ChannelMaskInfo> {
+    const { data } = await api.get('/runs/channel-mask', {
+      params: { runTypeId },
     });
     return data;
   },

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { headers } from 'next/headers';
 import { RunController } from '@/lib/runs';
 import { checkAuthSession, canControlRuns } from '@/lib/auth';
+import { isValidChannelMask } from '@/lib/channel-mask';
 
 export async function GET(req: Request) {
   try {
@@ -38,6 +39,7 @@ export async function POST(req: Request) {
       runTypeId,
       parameterValues,
       scheduledEndTime,
+      channelEnableMask,
     } = body;
     console.log(
       `[API /runs POST] Starting run for client ${clientId}, runTypeId ${runTypeId}, user ${userId}`,
@@ -46,6 +48,17 @@ export async function POST(req: Request) {
     if (!description || !clientId) {
       return NextResponse.json(
         { error: 'Missing description or clientId' },
+        { status: 400 },
+      );
+    }
+
+    if (
+      channelEnableMask !== undefined &&
+      channelEnableMask !== null &&
+      !isValidChannelMask(channelEnableMask)
+    ) {
+      return NextResponse.json(
+        { error: 'channelEnableMask must be a positive integer' },
         { status: 400 },
       );
     }
@@ -62,6 +75,7 @@ export async function POST(req: Request) {
       parameterValues,
       parsedScheduledEndTime,
       userId,
+      channelEnableMask ?? undefined,
     );
     console.log(`[API /runs POST] Run started successfully: ${run.id}`);
     return NextResponse.json(run);
