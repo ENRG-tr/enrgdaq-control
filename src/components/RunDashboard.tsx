@@ -1,7 +1,11 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useStore } from '@/lib/store';
-import { API, type AggregatedParameter } from '@/lib/api-client';
+import {
+  API,
+  type AggregatedParameter,
+} from '@/lib/api-client';
+import { formatChannelMask, type ChannelMaskInfo } from '@/lib/channel-mask';
 import toast from 'react-hot-toast';
 import { RunRow } from './RunRow';
 import { formatDate } from '@/lib/date-utils';
@@ -96,6 +100,10 @@ const RunDashboard = () => {
     Record<string, string>
   >({});
   const [loadingParams, setLoadingParams] = useState(false);
+
+  // Channel selection (overrides channel_enable_mask in the run templates)
+  const [channelInfo, setChannelInfo] = useState<ChannelMaskInfo | null>(null);
+  const [channelMask, setChannelMask] = useState(0);
 
   // Timer state
   const [timerMode, setTimerMode] = useState<TimerMode>('none');
@@ -213,6 +221,29 @@ const RunDashboard = () => {
     loadParameters();
   }, [selectedRunTypeId]);
 
+  // Fetch channel selection info when run type changes
+  useEffect(() => {
+    setChannelInfo(null);
+    if (selectedRunTypeId === '') return;
+
+    let cancelled = false;
+    API.getChannelMaskInfo(Number(selectedRunTypeId))
+      .then((info) => {
+        if (cancelled) return;
+        setChannelInfo(info);
+        // Start from the template's mask, or all channels if it has none
+        setChannelMask(info.mask ?? 2 ** info.channelCount - 1);
+      })
+      .catch((e) => console.error('Failed to fetch channel info:', e));
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedRunTypeId]);
+
+  const toggleChannel = (channel: number) => {
+    setChannelMask((prev) => prev ^ (2 ** channel));
+  };
+
   const availableRunTypes = React.useMemo(
     () => runTypes.filter((runType) => !runType.disabled),
     [runTypes],
@@ -259,6 +290,11 @@ const RunDashboard = () => {
       }
     }
 
+    if (channelInfo?.supported && channelMask === 0) {
+      toast.error('Please select at least one channel');
+      return;
+    }
+
     // Calculate scheduled end time
     const scheduledEndTime = calculateScheduledEndTime();
 
@@ -279,6 +315,7 @@ const RunDashboard = () => {
         selectedRunTypeId ? Number(selectedRunTypeId) : undefined,
         parameterValues,
         scheduledEndTime,
+        channelInfo?.supported ? channelMask : undefined,
       );
       setDescription('');
       setParameterValues({});
@@ -763,6 +800,69 @@ const RunDashboard = () => {
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {/* Channel Selection */}
+              {channelInfo?.supported && (
+                <div className="mb-4 p-3 border border-secondary rounded">
+                  <div className="d-flex justify-content-between align-items-center mb-3">
+                    <label className="form-label text-success fw-bold mb-0">
+                      <i className="fa-solid fa-microchip me-2"></i>Channels
+                    </label>
+                    <div className="btn-group btn-group-sm">
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        onClick={() =>
+                          setChannelMask(2 ** channelInfo.channelCount - 1)
+                        }
+                        disabled={!!activeRun || !clientOnline || !canControlRuns}
+                      >
+                        All
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        onClick={() => setChannelMask(0)}
+                        disabled={!!activeRun || !clientOnline || !canControlRuns}
+                      >
+                        None
+                      </button>
+                    </div>
+                  </div>
+                  <div className="d-flex flex-wrap gap-2">
+                    {Array.from(
+                      { length: channelInfo.channelCount },
+                      (_, ch) => {
+                        const enabled = Math.floor(channelMask / 2 ** ch) % 2 === 1;
+                        return (
+                          <button
+                            key={ch}
+                            type="button"
+                            className={`btn ${
+                              enabled ? 'btn-success' : 'btn-outline-secondary'
+                            }`}
+                            style={{ minWidth: '4.5rem' }}
+                            aria-pressed={enabled}
+                            onClick={() => toggleChannel(ch)}
+                            disabled={
+                              !!activeRun || !clientOnline || !canControlRuns
+                            }
+                          >
+                            CH{ch}
+                          </button>
+                        );
+                      },
+                    )}
+                  </div>
+                  <div className="form-text">
+                    Sets <code>channel_enable_mask</code> ={' '}
+                    <code>
+                      {formatChannelMask(channelMask, channelInfo.channelCount)}
+                    </code>{' '}
+                    for this run.
+                  </div>
                 </div>
               )}
 
